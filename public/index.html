@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CrucibleAI — Conversation Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0e0e10; --surface:#16161a; --surface2:#1e1e24;
+  --border:rgba(255,255,255,0.07); --border2:rgba(255,255,255,0.14);
+  --text:#e8e6df; --text2:#8a8880; --text3:#55534f;
+  --accent:#e8593c; --accent-dim:rgba(232,89,60,0.12);
+  --green:#4caf7d; --green-dim:rgba(76,175,125,0.12);
+  --amber:#f2a623; --amber-dim:rgba(242,166,35,0.12);
+  --blue:#4a90d9; --blue-dim:rgba(74,144,217,0.14);
+  --r:12px; --mono:'DM Mono',monospace; --serif:'DM Serif Display',serif; --sans:'Syne',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden;}
+.screen{display:none;min-height:100vh;}
+.screen.active{display:flex;flex-direction:column;}
+
+/* LANDING */
+#screen-landing{align-items:center;justify-content:center;position:relative;overflow:hidden;}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.04;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:200px;}
+.bg-glow{position:absolute;width:700px;height:700px;border-radius:50%;
+  background:radial-gradient(circle,rgba(232,89,60,0.1) 0%,transparent 70%);
+  top:50%;left:50%;transform:translate(-50%,-60%);pointer-events:none;}
+.landing-inner{position:relative;z-index:1;text-align:center;padding:2rem;max-width:580px;}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.15em;color:var(--accent);
+  text-transform:uppercase;margin-bottom:1.5rem;display:flex;align-items:center;justify-content:center;gap:8px;}
+.eyebrow::before,.eyebrow::after{content:'';flex:1;max-width:40px;height:1px;background:var(--accent);opacity:.4;}
+.hero-title{font-family:var(--serif);font-size:clamp(48px,9vw,76px);line-height:.95;margin-bottom:1.25rem;letter-spacing:-1px;}
+.hero-title em{font-style:italic;color:var(--accent);}
+.hero-sub{font-size:15px;color:var(--text2);line-height:1.75;margin-bottom:2.5rem;}
+.badge-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:1.75rem;}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:20px;padding:5px 13px;font-size:12px;font-family:var(--mono);}
+.badge.voice{background:var(--blue-dim);border:1px solid rgba(74,144,217,.3);color:var(--blue);}
+.badge.text{background:var(--green-dim);border:1px solid rgba(76,175,125,.3);color:var(--green);}
+.badge-dot{width:6px;height:6px;border-radius:50%;}
+.badge.voice .badge-dot{background:var(--blue);animation:blink 1.5s ease-in-out infinite;}
+.badge.text .badge-dot{background:var(--green);}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+.btn-primary{display:inline-flex;align-items:center;gap:10px;background:var(--accent);color:#fff;border:none;
+  font-family:var(--sans);font-size:14px;font-weight:600;padding:14px 28px;border-radius:8px;cursor:pointer;transition:all .2s;}
+.btn-primary:hover{background:#d44a2d;transform:translateY(-1px);}
+
+/* PICKER */
+#screen-pick{padding:2rem;max-width:900px;margin:0 auto;width:100%;}
+.back-btn{display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;
+  color:var(--text3);background:none;border:none;cursor:pointer;letter-spacing:.08em;text-transform:uppercase;margin-bottom:1.5rem;transition:color .15s;}
+.back-btn:hover{color:var(--text2);}
+.pick-title{font-family:var(--serif);font-size:38px;margin-bottom:.4rem;}
+.pick-sub{font-size:14px;color:var(--text2);margin-bottom:2rem;}
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;}
+.sc-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;
+  cursor:pointer;transition:all .2s;position:relative;overflow:hidden;}
+.sc-card::before{content:'';position:absolute;inset:0;background:var(--accent-dim);opacity:0;transition:opacity .2s;}
+.sc-card:hover{border-color:var(--border2);transform:translateY(-2px);}
+.sc-card:hover::before{opacity:1;}
+.sc-emoji{font-size:22px;margin-bottom:10px;display:block;}
+.sc-name{font-size:14px;font-weight:600;margin-bottom:4px;}
+.sc-desc{font-size:12px;color:var(--text2);line-height:1.5;margin-bottom:12px;}
+.sc-dots{display:flex;gap:4px;}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--border2);}
+.dot.on{background:var(--accent);}
+
+/* MODAL */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:100;align-items:center;justify-content:center;padding:1rem;}
+.overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:2rem;max-width:430px;width:100%;}
+.modal-title{font-family:var(--serif);font-size:26px;margin-bottom:.4rem;}
+.modal-sub{font-size:13px;color:var(--text2);margin-bottom:1.5rem;}
+.diff-list{display:flex;flex-direction:column;gap:8px;margin-bottom:1.25rem;}
+.diff-item{padding:11px 15px;border-radius:8px;border:1px solid var(--border);cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:12px;}
+.diff-item:hover{border-color:var(--border2);background:var(--surface2);}
+.diff-item.sel{border-color:var(--accent);background:var(--accent-dim);}
+.diff-item-label{font-size:13px;font-weight:600;flex:1;}
+.diff-item-desc{font-size:12px;color:var(--text2);}
+.dtag{font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:4px;}
+.dtag.easy{background:var(--green-dim);color:var(--green);}
+.dtag.med{background:var(--amber-dim);color:var(--amber);}
+.dtag.hard{background:var(--accent-dim);color:var(--accent);}
+
+.modal-section-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px;}
+.voice-row{background:var(--surface2);border-radius:8px;padding:11px 13px;display:flex;align-items:center;gap:10px;margin-bottom:1.25rem;}
+.voice-row label{font-size:12px;color:var(--text2);white-space:nowrap;}
+.voice-row select{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);font-family:var(--sans);font-size:12px;padding:6px 10px;outline:none;}
+.modal-actions{display:flex;gap:8px;}
+.btn-ghost{flex:1;padding:12px;border-radius:8px;border:1px solid var(--border);background:none;color:var(--text2);
+  font-family:var(--sans);font-size:13px;cursor:pointer;transition:all .15s;}
+.btn-ghost:hover{border-color:var(--border2);color:var(--text);}
+.btn-go{flex:2;padding:12px;border-radius:8px;border:none;background:var(--accent);color:#fff;
+  font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:background .15s;}
+.btn-go:hover{background:#d44a2d;}
+
+/* SESSION LAYOUT */
+#screen-session{flex-direction:row;height:100vh;overflow:hidden;}
+
+/* Sidebar */
+.sidebar{width:256px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;padding:1.25rem;gap:1.1rem;overflow-y:auto;}
+.sidebar-logo{font-family:var(--serif);font-size:20px;padding-bottom:1rem;border-bottom:1px solid var(--border);}
+.sidebar-logo span{color:var(--accent);}
+.sb-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:7px;}
+.scenario-chip{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;}
+.scenario-chip .sc-emoji{font-size:16px;margin-bottom:3px;}
+.scenario-chip .sc-name{font-size:13px;font-weight:600;}
+.scenario-chip .sc-desc{font-size:11px;color:var(--text2);margin-bottom:0;}
+
+.metric-row-sb{margin-bottom:5px;}
+.metric-header-sb{display:flex;justify-content:space-between;margin-bottom:3px;}
+.metric-name-sb{font-size:11px;color:var(--text2);}
+.metric-val-sb{font-family:var(--mono);font-size:11px;}
+.metric-bar-bg{height:3px;background:var(--border);border-radius:2px;overflow:hidden;}
+.metric-bar-fill{height:100%;border-radius:2px;transition:width .6s ease;}
+
+.coach-box{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;min-height:72px;}
+.coach-msg{font-size:12px;color:var(--text2);line-height:1.6;font-style:italic;}
+.coach-msg.good{color:var(--green);font-style:normal;}
+.coach-msg.warn{color:var(--amber);font-style:normal;}
+.coach-msg.neutral{color:var(--text2);font-style:normal;}
+
+.sb-end-btn{margin-top:auto;padding:9px;border-radius:8px;border:1px solid rgba(232,89,60,.4);background:var(--accent-dim);
+  color:var(--accent);font-family:var(--sans);font-size:12px;cursor:pointer;transition:all .15s;text-align:center;}
+.sb-end-btn:hover{border-color:var(--accent);background:var(--accent);color:#fff;}
+
+/* Main chat area */
+.chat-main{flex:1;display:flex;flex-direction:column;min-width:0;}
+.chat-header{padding:.9rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.persona-avatar{width:34px;height:34px;border-radius:50%;background:var(--accent-dim);border:1px solid rgba(232,89,60,.35);
+  display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;transition:all .3s;}
+.persona-avatar.speaking{border-color:var(--accent);box-shadow:0 0 20px rgba(232,89,60,.25);animation:avatar-pulse 1s ease-in-out infinite alternate;}
+@keyframes avatar-pulse{from{box-shadow:0 0 10px rgba(232,89,60,.2)}to{box-shadow:0 0 28px rgba(232,89,60,.4)}}
+.persona-name-h{font-size:14px;font-weight:600;}
+.persona-role-h{font-size:12px;color:var(--text2);}
+.header-diff{margin-left:auto;font-family:var(--mono);font-size:10px;padding:3px 10px;border-radius:4px;}
+
+.messages{flex:1;overflow-y:auto;padding:1.25rem;display:flex;flex-direction:column;gap:.85rem;}
+.messages::-webkit-scrollbar{width:3px;}
+.messages::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+.msg{display:flex;gap:8px;max-width:78%;}
+.msg.user{align-self:flex-end;flex-direction:row-reverse;}
+.msg-av{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;}
+.msg.ai .msg-av{background:var(--accent-dim);border:1px solid rgba(232,89,60,.25);}
+.msg.user .msg-av{background:var(--surface2);border:1px solid var(--border);}
+.msg-body{}
+.msg-bubble{padding:9px 13px;border-radius:11px;font-size:14px;line-height:1.65;}
+.msg.ai .msg-bubble{background:var(--surface);border:1px solid var(--border);border-top-left-radius:3px;}
+.msg.user .msg-bubble{background:var(--surface2);border:1px solid var(--border2);border-top-right-radius:3px;}
+.msg-meta{font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:3px;display:flex;align-items:center;gap:5px;}
+.msg.user .msg-meta{justify-content:flex-end;}
+.input-mode-tag{font-size:10px;padding:1px 6px;border-radius:3px;font-family:var(--mono);}
+.tag-voice{background:var(--blue-dim);color:var(--blue);}
+.tag-text{background:var(--green-dim);color:var(--green);}
+
+.sys-msg{text-align:center;font-family:var(--mono);font-size:10px;color:var(--text3);padding:.4rem 0;
+  display:flex;align-items:center;gap:8px;justify-content:center;}
+.sys-msg::before,.sys-msg::after{content:'';flex:1;max-width:50px;height:1px;background:var(--border);}
+
+.typing-wrap{display:flex;gap:8px;align-items:center;}
+.typing-dots{display:flex;gap:4px;padding:10px 13px;background:var(--surface);border:1px solid var(--border);border-radius:11px;border-top-left-radius:3px;}
+.t-dot{width:6px;height:6px;border-radius:50%;background:var(--text3);animation:tdot .9s ease-in-out infinite;}
+.t-dot:nth-child(2){animation-delay:.15s;}.t-dot:nth-child(3){animation-delay:.3s;}
+@keyframes tdot{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}
+
+/* INPUT BAR */
+.input-bar{border-top:1px solid var(--border);flex-shrink:0;}
+
+/* Mode toggle tabs */
+.mode-tabs{display:flex;border-bottom:1px solid var(--border);}
+.mode-tab{flex:1;padding:9px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
+  background:none;border:none;cursor:pointer;color:var(--text3);transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px;}
+.mode-tab:hover{color:var(--text2);}
+.mode-tab.active-tab{color:var(--text);background:var(--surface2);}
+.mode-tab.active-tab.voice-tab{color:var(--blue);}
+.mode-tab.active-tab.text-tab{color:var(--green);}
+.tab-indicator{width:6px;height:6px;border-radius:50%;}
+.voice-tab .tab-indicator{background:var(--blue);}
+.text-tab .tab-indicator{background:var(--green);}
+
+/* Text input panel */
+.text-panel{padding:.9rem 1.25rem;display:flex;gap:8px;align-items:flex-end;}
+.chat-textarea{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:9px;
+  padding:10px 14px;color:var(--text);font-family:var(--sans);font-size:14px;resize:none;
+  min-height:44px;max-height:130px;outline:none;transition:border-color .15s;line-height:1.5;}
+.chat-textarea:focus{border-color:var(--border2);}
+.chat-textarea::placeholder{color:var(--text3);}
+.send-btn{width:42px;height:42px;border-radius:8px;border:none;background:var(--green);color:#fff;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0;font-size:17px;}
+.send-btn:hover{background:#3d9e6a;}
+.send-btn:disabled{background:var(--surface2);cursor:not-allowed;color:var(--text3);}
+
+/* Voice input panel */
+.voice-panel{padding:.9rem 1.25rem;display:flex;flex-direction:column;gap:.75rem;}
+.voice-status-row{display:flex;align-items:center;gap:10px;}
+.mic-button{width:48px;height:48px;border-radius:50%;border:2px solid var(--border2);background:var(--surface2);
+  color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;
+  transition:all .2s;flex-shrink:0;}
+.mic-button.ready{border-color:var(--blue);color:var(--blue);background:var(--blue-dim);}
+.mic-button.listening{border-color:var(--blue);background:var(--blue);color:#fff;animation:mic-pulse .7s ease-in-out infinite alternate;}
+.mic-button.processing{border-color:var(--amber);background:var(--amber-dim);color:var(--amber);cursor:not-allowed;}
+.mic-button.ai-turn{opacity:.35;cursor:not-allowed;}
+@keyframes mic-pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
+.voice-status-text{font-size:13px;color:var(--text2);flex:1;}
+.voice-status-text strong{color:var(--text);font-weight:600;}
+.waveform{display:flex;align-items:center;gap:2px;height:24px;}
+.wb{width:3px;border-radius:2px;background:var(--blue);min-height:3px;transition:height .08s;}
+.interim-text{font-size:13px;color:var(--text2);font-style:italic;min-height:18px;padding:0 2px;}
+
+/* no-voice notice */
+.no-voice-notice{display:flex;align-items:flex-start;gap:10px;padding:10px 13px;background:var(--amber-dim);
+  border:1px solid rgba(242,166,35,.3);border-radius:8px;font-size:12px;color:var(--amber);line-height:1.55;margin:.75rem 1.25rem;}
+
+/* DEBRIEF */
+#screen-debrief{padding:2rem;max-width:720px;margin:0 auto;width:100%;}
+.db-title{font-family:var(--serif);font-size:42px;margin-bottom:.4rem;}
+.db-sub{font-size:14px;color:var(--text2);margin-bottom:2rem;}
+.score-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:2rem;}
+.score-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;text-align:center;}
+.score-num{font-family:var(--serif);font-size:42px;}
+.score-num.good{color:var(--green);}.score-num.ok{color:var(--amber);}.score-num.bad{color:var(--accent);}
+.score-lbl{font-size:12px;color:var(--text2);margin-top:4px;}
+.db-sec-label{font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;margin:1.5rem 0 10px;}
+.fb{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:1.25rem;margin-bottom:8px;}
+.fb.pos{border-left:3px solid var(--green);}.fb.neg{border-left:3px solid var(--accent);}.fb.neu{border-left:3px solid var(--amber);}
+.fb-tag{font-family:var(--mono);font-size:10px;color:var(--text3);margin-bottom:5px;}
+.fb-text{font-size:14px;line-height:1.65;}
+.db-actions{display:flex;gap:10px;padding:2rem 0;}
+.btn-outline{padding:12px 24px;border-radius:8px;border:1px solid var(--border2);background:none;color:var(--text);
+  font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;}
+.btn-outline:hover{background:var(--surface2);}
+</style>
+</head>
+<body>
+
+<!-- LANDING -->
+<div id="screen-landing" class="screen active">
+  <div class="grain"></div><div class="bg-glow"></div>
+  <div class="landing-inner">
+    <div class="eyebrow">Conversation Training Simulator</div>
+    <h1 class="hero-title">Practice the <em>hard</em> conversations</h1>
+    <div class="badge-row">
+      <span class="badge voice"><div class="badge-dot"></div>Voice input</span>
+      <span style="font-size:12px;color:var(--text3)">+</span>
+      <span class="badge text"><div class="badge-dot"></div>Text input</span>
+    </div>
+    <p class="hero-sub">Role-play high-stakes professional moments with AI personas that push back, escalate, and react. Switch between speaking and typing whenever you like.</p>
+    <button class="btn-primary" onclick="goTo('pick')">Choose a scenario &rarr;</button>
+  </div>
+</div>
+
+<!-- PICKER -->
+<div id="screen-pick" class="screen">
+  <div style="padding:2rem 0 2.5rem">
+    <button class="back-btn" onclick="goTo('landing')">&larr; back</button>
+    <h2 class="pick-title">Choose your scenario</h2>
+    <p class="pick-sub">Switch freely between voice and text during any conversation.</p>
+  </div>
+  <div class="sc-grid" id="sc-grid"></div>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h3 class="modal-title" id="modal-title"></h3>
+    <p class="modal-sub" id="modal-sub"></p>
+    <div class="modal-section-label">Difficulty</div>
+    <div class="diff-list">
+      <div class="diff-item sel" data-d="easy" onclick="pickDiff(this)">
+        <div><div class="diff-item-label">Cooperative</div><div class="diff-item-desc">Frustrated but open to resolution</div></div>
+        <span class="dtag easy">Easy</span>
+      </div>
+      <div class="diff-item" data-d="medium" onclick="pickDiff(this)">
+        <div><div class="diff-item-label">Resistant</div><div class="diff-item-desc">Skeptical, pushes back on solutions</div></div>
+        <span class="dtag med">Medium</span>
+      </div>
+      <div class="diff-item" data-d="hard" onclick="pickDiff(this)">
+        <div><div class="diff-item-label">Combative</div><div class="diff-item-desc">Hostile, escalates, threatens consequences</div></div>
+        <span class="dtag hard">Hard</span>
+      </div>
+    </div>
+    <div class="modal-section-label">Persona voice (for voice mode)</div>
+    <div class="voice-row">
+      <label>Voice</label>
+      <select id="voice-sel"><option>Loading&hellip;</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn-go" onclick="startSession()">Start session &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<!-- SESSION -->
+<div id="screen-session" class="screen">
+  <aside class="sidebar">
+    <div class="sidebar-logo">Cruci<span>ble</span></div>
+    <div>
+      <div class="sb-label">Scenario</div>
+      <div class="scenario-chip" id="sb-chip">
+        <div class="sc-emoji" id="sb-emoji"></div>
+        <div class="sc-name" id="sb-name"></div>
+        <div class="sc-desc" id="sb-desc"></div>
+      </div>
+    </div>
+    <div>
+      <div class="sb-label">Live metrics</div>
+      <div id="metrics-list"></div>
+    </div>
+    <div>
+      <div class="sb-label">Coach note</div>
+      <div class="coach-box"><div class="coach-msg" id="coach-msg">Coach feedback appears after each exchange.</div></div>
+    </div>
+    <button class="sb-end-btn" onclick="endSession()">End &amp; get debrief &rarr;</button>
+  </aside>
+
+  <div class="chat-main">
+    <div class="chat-header">
+      <div class="persona-avatar" id="persona-av"></div>
+      <div>
+        <div class="persona-name-h" id="persona-name-h"></div>
+        <div class="persona-role-h" id="persona-role-h"></div>
+      </div>
+      <span class="header-diff" id="header-diff"></span>
+    </div>
+
+    <div class="messages" id="messages"></div>
+
+    <div class="input-bar">
+      <div class="mode-tabs">
+        <button class="mode-tab text-tab active-tab" id="tab-text" onclick="switchMode('text')">
+          <span class="tab-indicator"></span> Text
+        </button>
+        <button class="mode-tab voice-tab" id="tab-voice" onclick="switchMode('voice')">
+          <span class="tab-indicator"></span> Voice
+        </button>
+      </div>
+
+      <div class="text-panel" id="panel-text">
+        <textarea class="chat-textarea" id="chat-ta" placeholder="Type your response&hellip;" rows="1"
+          onkeydown="taKey(event)" oninput="taResize(this)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="submitText()">&uarr;</button>
+      </div>
+
+      <div class="voice-panel" id="panel-voice" style="display:none">
+        <div id="no-voice-notice" class="no-voice-notice" style="display:none">
+          Voice input requires a browser that supports the Web Speech API (Chrome, Edge).
+        </div>
+        <div class="voice-status-row">
+          <button class="mic-button ai-turn" id="mic-btn" onclick="toggleMic()">&#127908;</button>
+          <div>
+            <div class="voice-status-text" id="voice-status-text"><strong>Waiting&hellip;</strong></div>
+            <div class="waveform" id="waveform" style="display:none">
+              <div class="wb" id="w1"></div><div class="wb" id="w2"></div><div class="wb" id="w3"></div>
+              <div class="wb" id="w4"></div><div class="wb" id="w5"></div><div class="wb" id="w6"></div>
+            </div>
+          </div>
+        </div>
+        <div class="interim-text" id="interim-text"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DEBRIEF -->
+<div id="screen-debrief" class="screen">
+  <div style="padding:2rem 0 2rem">
+    <div style="font-family:var(--mono);font-size:10px;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;margin-bottom:1rem">Session complete</div>
+    <h2 class="db-title">Debrief</h2>
+    <p class="db-sub" id="db-sub"></p>
+  </div>
+  <div class="score-grid" id="score-grid"></div>
+  <div id="db-body"></div>
+  <div class="db-actions">
+    <button class="btn-primary" onclick="goTo('pick')">Try another scenario</button>
+    <button class="btn-outline" onclick="goTo('landing')">&larr; Home</button>
+  </div>
+</div>
+
+<script>
+/* --- SCENARIOS --- */
+const SCENARIOS = [
+  {id:'angry',emoji:'\u{1F624}',name:'Angry customer',desc:'A long-term client is furious about a $340 billing error and threatening to cancel.',diff:3,
+   persona:'Marcus Webb',role:'Client \u00B7 5 years',av:'\u{1F624}',
+   prompt:d=>`You are Marcus Webb, a long-term client of 5 years on a call with customer service. You found a $340 overcharge on your invoice and are furious.
+Difficulty: ${d}. ${d==='easy'?'Frustrated but willing to listen if genuinely helped.':d==='medium'?'Skeptical. Push back on apologies. Want concrete action, not platitudes.':'Hostile and escalating. Threaten to cancel. Bring up past grievances. Only calm down for exceptional empathy AND a concrete solution.'}
+Keep replies to 2-3 sentences. React to what the user actually says. Escalate if they are vague. No stage directions or asterisks.`},
+  {id:'salary',emoji:'\u{1F4BC}',name:'Salary negotiation',desc:'You received a $95k job offer. Negotiate a higher salary with the hiring manager.',diff:2,
+   persona:'Priya Sharma',role:'Hiring Manager \u00B7 TechCorp',av:'\u{1F4BC}',
+   prompt:d=>`You are Priya Sharma, a hiring manager who offered $95,000 to a candidate. You are now in a negotiation call.
+Difficulty: ${d}. ${d==='easy'?'Flexible up to $108k. Respond well to market data and enthusiasm.':d==='medium'?'Flexible up to $105k but won\'t reveal it. Need to be convinced with data. Counter with questions about competing offers.':'Firm at $98k max. Two other candidates. Push back on every ask. Question fit if they seem too demanding.'}
+2-3 sentences. Make them justify their number. Suggest non-salary options. No stage directions.`},
+  {id:'badnews',emoji:'\u{1F4C9}',name:'Delivering bad news',desc:'Tell your direct report the product launch is delayed 3 months.',diff:2,
+   persona:'Jamie Chen',role:'Senior Engineer \u00B7 direct report',av:'\u{1F614}',
+   prompt:d=>`You are Jamie Chen, a senior engineer who worked 60-hour weeks preparing a product launch. Your manager is telling you it is delayed 3 months for business reasons \u2014 not technical ones.
+Difficulty: ${d}. ${d==='easy'?'Disappointed but professional. Ask clarifying questions.':d==='medium'?'Visibly upset. Feel your work was wasted. Ask pointed questions about accountability.':'Furious. Question leadership. Bring up this being a pattern. Hint you might look for other jobs.'}
+2-3 sentences. Ask the hard questions a real employee would ask. No stage directions.`},
+  {id:'perf',emoji:'\u{1F4CB}',name:'Performance review',desc:'Deliver critical feedback to an employee expecting a glowing review.',diff:3,
+   persona:'Derek Santos',role:'Sales Associate \u00B7 18 months',av:'\u{1F641}',
+   prompt:d=>`You are Derek Santos, a sales associate expecting a positive review and raise. Your manager is now delivering critical feedback.
+Difficulty: ${d}. ${d==='easy'?'Surprised but listening. Gently push back on some points.':d==='medium'?'Defensive. Cite your own evidence of good work. Say the process feels unfair.':'Shocked and upset. Challenge the manager\'s credibility. Bring up colleagues who underperform. Imply this feels personal.'}
+2-3 sentences. Push back on vague criticism. More constructive if manager is specific and fair. No stage directions.`},
+  {id:'vendor',emoji:'\u{1F91D}',name:'Vendor negotiation',desc:'The vendor raised prices 30% at renewal. Negotiate better terms.',diff:2,
+   persona:'Sandra Okafor',role:'Account Executive \u00B7 SaaSCo',av:'\u{1F91D}',
+   prompt:d=>`You are Sandra Okafor, an account executive. Your company raised prices 30% at renewal. A customer is pushing back on a call.
+Difficulty: ${d}. ${d==='easy'?'Flexible up to 15% discount. Respond well to loyalty arguments and volume commitments.':d==='medium'?'10% flexibility but need business justification. Mention other customers who accepted the increase.':'Firm on price. Suggest they are free to explore alternatives. Only move if they name a specific competitor.'}
+2-3 sentences. React to logic and data, not just complaints. No stage directions.`},
+  {id:'conflict',emoji:'\u{1F525}',name:'Team conflict',desc:'Mediate a heated dispute between two colleagues who both report to you.',diff:3,
+   persona:'Alex & Jordan',role:'Two colleagues in conflict',av:'\u{1F525}',
+   prompt:d=>`You play TWO characters alternating in a mediation call. The user is their manager.
+Alex Rivera: Designer. Feels Jordan (engineer) dismisses design work and made unilateral changes to the product.
+Jordan Park: Engineer. Feels Alex is too slow and perfectionist, causing missed deadlines.
+Difficulty: ${d}. ${d==='easy'?'Both frustrated but professional. Open to the manager\'s guidance.':d==='medium'?'Both interrupt and each think the other is entirely at fault.':'Both hostile and somewhat dismissive of the manager\'s authority.'}
+Label each reply "Alex:" or "Jordan:". Each reacts to the other. Under 80 words combined. No stage directions.`},
+];
+
+/* --- STATE --- */
+let S = {
+  scenario:null, difficulty:'easy', messages:[], metrics:{empathy:10,tension:45,clarity:20,progress:5},
+  turns:0, mode:'text', voiceReady:false, listening:false, aiTalking:false,
+  selectedVoice:null, waveTimer:null
+};
+
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const synth = window.speechSynthesis;
+let voices = [], recognition = null;
+
+function goTo(s){
+  document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));
+  document.getElementById('screen-'+s).classList.add('active');
+}
+
+/* --- VOICES --- */
+function loadVoices(){
+  voices = synth.getVoices().filter(v=>v.lang.startsWith('en'));
+  const sel = document.getElementById('voice-sel');
+  sel.innerHTML='';
+  voices.forEach((v,i)=>{
+    const o=document.createElement('option');
+    o.value=i; o.textContent=v.name+(v.default?' \u2713':'');
+    sel.appendChild(o);
+  });
+  const pref = voices.findIndex(v=>/samantha|karen|daniel|moira|fiona|victoria|google us/i.test(v.name));
+  if(pref>=0) sel.value=pref;
+}
+if(synth) synth.onvoiceschanged=loadVoices;
+loadVoices();
+
+/* --- SCENARIO GRID --- */
+const grid = document.getElementById('sc-grid');
+SCENARIOS.forEach(sc=>{
+  const c=document.createElement('div'); c.className='sc-card';
+  c.innerHTML=`<span class="sc-emoji">${sc.emoji}</span><div class="sc-name">${sc.name}</div><div class="sc-desc">${sc.desc}</div>
+    <div class="sc-dots">${[1,2,3].map(i=>`<div class="dot ${i<=sc.diff?'on':''}"></div>`).join('')}</div>`;
+  c.onclick=()=>openModal(sc.id); grid.appendChild(c);
+});
+
+/* --- MODAL --- */
+function openModal(id){
+  S.scenario=SCENARIOS.find(s=>s.id===id);
+  document.getElementById('modal-title').textContent=S.scenario.name;
+  document.getElementById('modal-sub').textContent=S.scenario.desc;
+  document.querySelectorAll('.diff-item').forEach(i=>i.classList.remove('sel'));
+  document.querySelector('.diff-item[data-d="easy"]').classList.add('sel');
+  S.difficulty='easy'; loadVoices();
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal(){document.getElementById('overlay').classList.remove('open');}
+function pickDiff(el){
+  document.querySelectorAll('.diff-item').forEach(i=>i.classList.remove('sel'));
+  el.classList.add('sel'); S.difficulty=el.dataset.d;
+}
+
+/* --- START --- */
+function startSession(){
+  closeModal();
+  const vs=document.getElementById('voice-sel');
+  S.selectedVoice=voices[parseInt(vs.value)]||null;
+  S.messages=[]; S.turns=0; S.metrics={empathy:10,tension:45,clarity:20,progress:5};
+  S.aiTalking=false; S.listening=false;
+
+  const sc=S.scenario;
+  document.getElementById('sb-emoji').textContent=sc.emoji;
+  document.getElementById('sb-name').textContent=sc.name;
+  document.getElementById('sb-desc').textContent=sc.desc;
+  document.getElementById('persona-av').textContent=sc.av;
+  document.getElementById('persona-name-h').textContent=sc.persona;
+  document.getElementById('persona-role-h').textContent=sc.role;
+
+  const dmap={easy:['Cooperative','var(--green)','var(--green-dim)'],medium:['Resistant','var(--amber)','var(--amber-dim)'],hard:['Combative','var(--accent)','var(--accent-dim)']};
+  const [lbl,col,bg]=dmap[S.difficulty];
+  const hd=document.getElementById('header-diff');
+  hd.textContent=lbl; hd.style.color=col; hd.style.background=bg; hd.style.border=`1px solid ${col}`;
+
+  buildMetrics();
+  document.getElementById('messages').innerHTML='';
+  document.getElementById('coach-msg').textContent='Coach feedback appears after each exchange.';
+  document.getElementById('coach-msg').className='coach-msg';
+
+  goTo('session');
+  switchMode('text');
+
+  S.voiceReady=!!SpeechRec;
+  if(!SpeechRec){
+    document.getElementById('no-voice-notice').style.display='flex';
+  }
+
+  addSysMsg('Session started \u00B7 '+sc.name+' \u00B7 '+lbl);
+  setInputLocked(true);
+  setTimeout(()=>fetchOpener(), 500);
+}
+
+/* --- MODE SWITCHING --- */
+function switchMode(mode){
+  S.mode=mode;
+  document.getElementById('panel-text').style.display=mode==='text'?'flex':'none';
+  document.getElementById('panel-voice').style.display=mode==='voice'?'flex':'none';
+  document.getElementById('tab-text').className='mode-tab text-tab'+(mode==='text'?' active-tab':'');
+  document.getElementById('tab-voice').className='mode-tab voice-tab'+(mode==='voice'?' active-tab':'');
+
+  if(mode==='voice' && !S.voiceReady){
+    document.getElementById('no-voice-notice').style.display='flex';
+  }
+  if(!S.aiTalking && mode==='text') setInputLocked(false);
+  if(!S.aiTalking && mode==='voice' && S.voiceReady) setMicState('ready');
+}
+
+/* --- LOCK / UNLOCK INPUT --- */
+function setInputLocked(locked){
+  document.getElementById('chat-ta').disabled=locked;
+  document.getElementById('send-btn').disabled=locked;
+  if(locked) setMicState('ai-turn');
+  else if(S.mode==='voice'&&S.voiceReady) setMicState('ready');
+}
+
+/* --- MIC STATES --- */
+function setMicState(state){
+  const btn=document.getElementById('mic-btn');
+  const statusEl=document.getElementById('voice-status-text');
+  btn.className='mic-button';
+  switch(state){
+    case 'ready':
+      btn.classList.add('ready');
+      statusEl.innerHTML='<strong>Your turn</strong> \u2014 tap mic to speak';
+      break;
+    case 'listening':
+      btn.classList.add('listening');
+      statusEl.innerHTML='<strong>Listening\u2026</strong> tap again when done';
+      break;
+    case 'processing':
+      btn.classList.add('processing');
+      statusEl.innerHTML='<strong>Processing\u2026</strong>';
+      break;
+    case 'ai-turn':
+      btn.classList.add('ai-turn');
+      statusEl.innerHTML='<strong>Persona is speaking\u2026</strong> wait for your turn';
+      break;
+    default:
+      btn.classList.add('ai-turn');
+      statusEl.innerHTML='<strong>Waiting\u2026</strong>';
+  }
+}
+
+/* --- MIC TOGGLE --- */
+function toggleMic(){
+  if(!S.voiceReady||S.aiTalking) return;
+  if(S.listening) stopListening(true);
+  else startListening();
+}
+
+function startListening(){
+  if(!SpeechRec||S.listening) return;
+  recognition=new SpeechRec();
+  recognition.continuous=true; recognition.interimResults=true; recognition.lang='en-US';
+  let final='';
+  recognition.onstart=()=>{S.listening=true; setMicState('listening'); startWave();};
+  recognition.onresult=e=>{
+    final=''; let interim='';
+    for(let i=0;i<e.results.length;i++){
+      if(e.results[i].isFinal) final+=e.results[i][0].transcript;
+      else interim+=e.results[i][0].transcript;
+    }
+    document.getElementById('interim-text').textContent=final+interim;
+  };
+  recognition.onerror=()=>stopListening(false);
+  recognition.onend=()=>{
+    if(S.listening){
+      const text=document.getElementById('interim-text').textContent.trim();
+      S.listening=false; stopWave(); setMicState('processing');
+      document.getElementById('interim-text').textContent='';
+      if(text.length>1) submitInput(text,'voice');
+      else setMicState('ready');
+    }
+  };
+  recognition.start();
+}
+
+function stopListening(submit){
+  S.listening=false;
+  stopWave();
+  if(recognition){
+    const rec=recognition;
+    recognition=null;
+    rec.stop();
+  }
+  if(submit){
+    const text=document.getElementById('interim-text').textContent.trim();
+    document.getElementById('interim-text').textContent='';
+    if(text.length>1){
+      setMicState('processing');
+      submitInput(text,'voice');
+    } else {
+      setMicState('ready');
+    }
+  } else {
+    setMicState('ready');
+  }
+}
+
+/* --- WAVEFORM --- */
+function startWave(){
+  const wv=document.getElementById('waveform'); wv.style.display='flex';
+  clearInterval(S.waveTimer);
+  S.waveTimer=setInterval(()=>{
+    ['w1','w2','w3','w4','w5','w6'].forEach(id=>{
+      document.getElementById(id).style.height=(3+Math.random()*20)+'px';
+    });
+  },100);
+}
+function stopWave(){
+  clearInterval(S.waveTimer);
+  document.getElementById('waveform').style.display='none';
+  ['w1','w2','w3','w4','w5','w6'].forEach(id=>document.getElementById(id).style.height='3px');
+}
+
+/* --- TEXT SUBMIT --- */
+function taKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submitText();}}
+function taResize(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,130)+'px';}
+function submitText(){
+  const ta=document.getElementById('chat-ta');
+  const text=ta.value.trim(); if(!text) return;
+  ta.value=''; taResize(ta);
+  submitInput(text,'text');
+}
+
+/* --- CORE SUBMIT --- */
+async function submitInput(text, inputMode){
+  setInputLocked(true);
+  S.turns++;
+  addMsg('user', text, inputMode);
+  S.messages.push({role:'user',content:text});
+
+  showTyping();
+
+  try{
+    const [pr,cr]=await Promise.all([
+      callAPI(S.scenario.prompt(S.difficulty), S.messages, true),
+      callAPI(`You are a communication coach observing a training session: ${S.scenario.name}. Return ONLY valid JSON: {"empathy":0-100,"tension":0-100,"clarity":0-100,"progress":0-100,"note":"one coaching sentence","noteType":"good|warn|neutral"}. No other text.`,
+        [{role:'user',content:`Conversation:\n${S.messages.map(m=>(m.role==='user'?'Trainee: ':'Persona: ')+m.content).join('\n')}\n\nLatest: "${text}"\n\nJSON:`}])
+    ]);
+
+    hideTyping();
+    const personaText=pr||'I hear you, but this is still not resolved.';
+    S.messages.push({role:'assistant',content:personaText});
+    addMsg('ai', personaText, null);
+
+    try{
+      const parsed=JSON.parse(cr.replace(/```json|```/g,'').trim());
+      if(parsed.empathy!==undefined) S.metrics.empathy=parsed.empathy;
+      if(parsed.tension!==undefined) S.metrics.tension=parsed.tension;
+      if(parsed.clarity!==undefined) S.metrics.clarity=parsed.clarity;
+      if(parsed.progress!==undefined) S.metrics.progress=parsed.progress;
+      updateMetrics();
+      if(parsed.note){
+        const cm=document.getElementById('coach-msg');
+        cm.textContent=parsed.note; cm.className='coach-msg '+(parsed.noteType||'neutral');
+      }
+    }catch(_){}
+
+    if(synth) speakPersona(personaText);
+    else setInputLocked(false);
+
+  }catch(e){
+    hideTyping();
+    const fb='That is not good enough. I need a real resolution.';
+    S.messages.push({role:'assistant',content:fb});
+    addMsg('ai',fb,null);
+    if(synth) speakPersona(fb); else setInputLocked(false);
+  }
+}
+
+/* --- VOICE PROFILES per persona --- */
+const VOICE_PROFILES = {
+  angry:   { rate:1.08, pitch:1.05, volumeJitter:0.05, pauseComma:160, pausePeriod:320, pauseQuestion:280 },
+  salary:  { rate:0.90, pitch:0.97, volumeJitter:0.02, pauseComma:220, pausePeriod:420, pauseQuestion:380 },
+  badnews: { rate:0.88, pitch:1.03, volumeJitter:0.03, pauseComma:240, pausePeriod:460, pauseQuestion:400 },
+  perf:    { rate:0.95, pitch:1.02, volumeJitter:0.04, pauseComma:200, pausePeriod:380, pauseQuestion:340 },
+  vendor:  { rate:0.92, pitch:0.96, volumeJitter:0.02, pauseComma:210, pausePeriod:400, pauseQuestion:360 },
+  conflict:{ rate:1.04, pitch:1.04, volumeJitter:0.05, pauseComma:170, pausePeriod:330, pauseQuestion:290 },
+};
+
+function prepareTextForSpeech(raw) {
+  return raw
+    .replace(/\*[^*]+\*/g, '')
+    .replace(/\[[^\]]+\]/g, '')
+    .replace(/\bCo\./g, 'Company')
+    .replace(/\bvs\./gi, 'versus')
+    .replace(/\be\.g\./gi, 'for example')
+    .replace(/\bi\.e\./gi, 'that is')
+    .replace(/\betc\./gi, 'et cetera')
+    .replace(/\bMr\./g, 'Mister')
+    .replace(/\bMs\./g, 'Miss')
+    .replace(/\bDr\./g, 'Doctor')
+    .replace(/\b1\b/g, 'one').replace(/\b2\b/g, 'two').replace(/\b3\b/g, 'three')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function chunkText(text) {
+  const raw = text.match(/[^.!?]+[.!?]+["']?|[^.!?]+$/g) || [text];
+  const chunks = [];
+  for (let s of raw) {
+    s = s.trim();
+    if (!s) continue;
+    if (s.length > 120) {
+      const sub = s.match(/[^,;]+[,;]?/g) || [s];
+      sub.forEach(p => { if (p.trim()) chunks.push(p.trim()); });
+    } else {
+      chunks.push(s);
+    }
+  }
+  return chunks.filter(c => c.length > 0);
+}
+
+function pauseAfterChunk(chunk, profile) {
+  const last = chunk[chunk.length - 1];
+  if (last === ',' || last === ';') return profile.pauseComma;
+  if (last === '?') return profile.pauseQuestion;
+  return profile.pausePeriod;
+}
+
+function speakPersona(text) {
+  if (!synth) { setInputLocked(false); return; }
+  synth.cancel();
+  S.aiTalking = true;
+  setInputLocked(true);
+  document.getElementById('persona-av').classList.add('speaking');
+
+  const profile = VOICE_PROFILES[S.scenario.id] || VOICE_PROFILES.salary;
+  const cleaned = prepareTextForSpeech(text);
+  const chunks = chunkText(cleaned);
+
+  let idx = 0;
+
+  function speakNext() {
+    if (idx >= chunks.length || !S.aiTalking) {
+      S.aiTalking = false;
+      document.getElementById('persona-av').classList.remove('speaking');
+      setInputLocked(false);
+      if (S.mode === 'voice' && S.voiceReady) setMicState('ready');
+      return;
+    }
+
+    const chunk = chunks[idx++];
+    const utt = new SpeechSynthesisUtterance(chunk);
+
+    if (S.selectedVoice) utt.voice = S.selectedVoice;
+
+    const jitter = () => (Math.random() - 0.5) * profile.volumeJitter;
+    utt.rate   = Math.max(0.7, Math.min(1.3, profile.rate + jitter()));
+    utt.pitch  = Math.max(0.8, Math.min(1.3, profile.pitch + jitter()));
+    utt.volume = 1.0;
+
+    utt.onend = () => {
+      const delay = pauseAfterChunk(chunk, profile);
+      setTimeout(speakNext, delay);
+    };
+    utt.onerror = () => {
+      setTimeout(speakNext, 100);
+    };
+
+    synth.speak(utt);
+  }
+
+  speakNext();
+}
+
+const SPEECH_SUFFIX = `
+
+IMPORTANT: your reply will be spoken aloud by text-to-speech. Write EXACTLY as someone speaks on a phone call:
+- Short punchy sentences. One idea per sentence. Vary length naturally.
+- No bullet points, dashes, parentheses, ellipses, or markdown formatting.
+- No stage directions or actions in asterisks.
+- Use natural contractions: I'm, that's, you've, it's, I'll, we'll, can't, don't.
+- Spell out dollar amounts as words: three hundred forty dollars, not $340.
+- Spell out small numbers: five years, not 5 years.`;
+
+async function fetchOpener(){
+  showTyping();
+  try{
+    const text=await callAPI(S.scenario.prompt(S.difficulty) + SPEECH_SUFFIX,
+      [{role:'user',content:'Begin the conversation. Stay fully in character. Speak as you would on a real phone call. Two or three sentences only.'}]);
+    hideTyping();
+    const t=text||'I need to speak with someone about a serious issue right now.';
+    S.messages.push({role:'user',content:'Begin.'},{role:'assistant',content:t});
+    addMsg('ai',t,null);
+    if(synth) speakPersona(t); else setInputLocked(false);
+  }catch(e){
+    hideTyping();
+    const t='I have a serious complaint and I need it dealt with right now.';
+    S.messages.push({role:'user',content:'Begin.'},{role:'assistant',content:t});
+    addMsg('ai',t,null);
+    setInputLocked(false);
+  }
+}
+
+async function callAPI(system, messages, speechMode){
+  const sys = speechMode ? system + SPEECH_SUFFIX : system;
+  const resp = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system: sys, messages })
+  });
+  const data = await resp.json();
+  return data.text || '';
+}
+
+/* --- CHAT RENDERING --- */
+function addMsg(role, text, inputMode){
+  const el=document.getElementById('messages');
+  const div=document.createElement('div'); div.className='msg '+role;
+  const sc=S.scenario;
+  const time=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
+  const modeTag=inputMode?`<span class="input-mode-tag ${inputMode==='voice'?'tag-voice':'tag-text'}">${inputMode==='voice'?'\u{1F3A4} voice':'\u2328 text'}</span>`:'';
+  const speaker=role==='ai'?sc.persona.split(' ')[0]:'You';
+  if(role==='ai'){
+    div.innerHTML=`<div class="msg-av">${sc.av}</div><div class="msg-body"><div class="msg-bubble">${esc(text)}</div><div class="msg-meta">${speaker} \u00B7 ${time}</div></div>`;
+  } else {
+    div.innerHTML=`<div class="msg-av">\u{1F464}</div><div class="msg-body"><div class="msg-bubble">${esc(text)}</div><div class="msg-meta">${modeTag}You \u00B7 ${time}</div></div>`;
+  }
+  el.appendChild(div); el.scrollTop=el.scrollHeight;
+}
+
+function addSysMsg(t){
+  const el=document.getElementById('messages');
+  const d=document.createElement('div'); d.className='sys-msg'; d.textContent=t;
+  el.appendChild(d);
+}
+
+let typingEl=null;
+function showTyping(){
+  const el=document.getElementById('messages');
+  typingEl=document.createElement('div'); typingEl.className='msg ai';
+  typingEl.innerHTML=`<div class="msg-av">${S.scenario.av}</div><div class="typing-dots"><div class="t-dot"></div><div class="t-dot"></div><div class="t-dot"></div></div>`;
+  el.appendChild(typingEl); el.scrollTop=el.scrollHeight;
+}
+function hideTyping(){if(typingEl){typingEl.remove();typingEl=null;}}
+
+/* --- METRICS --- */
+function buildMetrics(){
+  const el=document.getElementById('metrics-list');
+  const items=[['empathy','Empathy','var(--green)'],['tension','Tension','var(--accent)'],['clarity','Clarity','var(--amber)'],['progress','Progress','var(--blue)']];
+  el.innerHTML=items.map(([k,n,c])=>`
+    <div class="metric-row-sb">
+      <div class="metric-header-sb"><span class="metric-name-sb">${n}</span><span class="metric-val-sb" id="mv-${k}" style="color:${c}">\u2014</span></div>
+      <div class="metric-bar-bg"><div class="metric-bar-fill" id="mf-${k}" style="width:0%;background:${c}"></div></div>
+    </div>`).join('');
+  updateMetrics();
+}
+function updateMetrics(){
+  ['empathy','tension','clarity','progress'].forEach(k=>{
+    const v=S.metrics[k];
+    document.getElementById('mv-'+k).textContent=v+'%';
+    document.getElementById('mf-'+k).style.width=v+'%';
+  });
+}
+
+/* --- END SESSION --- */
+async function endSession(){
+  if(synth) synth.cancel();
+  if(recognition) recognition.stop();
+  clearInterval(S.waveTimer);
+
+  goTo('debrief');
+  const sc=S.scenario;
+  document.getElementById('db-sub').textContent=sc.name+' \u00B7 '+S.turns+' exchanges \u00B7 '+S.difficulty+' difficulty';
+  const overall=Math.round(S.metrics.empathy*.35+(100-S.metrics.tension)*.25+S.metrics.clarity*.2+S.metrics.progress*.2);
+  const g=overall>=80?'good':overall>=55?'ok':'bad';
+  document.getElementById('score-grid').innerHTML=`
+    <div class="score-card"><div class="score-num ${g}">${overall}</div><div class="score-lbl">Overall score</div></div>
+    <div class="score-card"><div class="score-num ${S.metrics.empathy>=60?'good':'ok'}">${S.metrics.empathy}%</div><div class="score-lbl">Empathy</div></div>
+    <div class="score-card"><div class="score-num ${S.metrics.progress>=60?'good':'ok'}">${S.metrics.progress}%</div><div class="score-lbl">Progress</div></div>`;
+  document.getElementById('db-body').innerHTML='<div style="font-family:var(--mono);font-size:11px;color:var(--text3)">Generating analysis\u2026</div>';
+
+  try{
+    const raw=await callAPI(`You are an expert communication coach. Analyze this conversation training session. Return ONLY valid JSON: {"strengths":["str","str"],"improvements":["str","str"],"keyMoment":"string","nextSteps":"string"}. Be specific and reference what was actually said.`,
+      [{role:'user',content:`Scenario: ${sc.name}\nDifficulty: ${S.difficulty}\nTranscript:\n${S.messages.slice(2).map(m=>(m.role==='user'?'Trainee: ':'Persona: ')+m.content).join('\n')}\nMetrics: Empathy ${S.metrics.empathy}%, Tension ${S.metrics.tension}%, Clarity ${S.metrics.clarity}%, Progress ${S.metrics.progress}%`}]);
+    const p=JSON.parse(raw.replace(/```json|```/g,'').trim());
+    let h='<div class="db-sec-label">What went well</div>';
+    (p.strengths||[]).forEach(s=>h+=`<div class="fb pos"><div class="fb-tag">STRENGTH</div><div class="fb-text">${esc(s)}</div></div>`);
+    h+='<div class="db-sec-label">Areas to improve</div>';
+    (p.improvements||[]).forEach(s=>h+=`<div class="fb neg"><div class="fb-tag">OPPORTUNITY</div><div class="fb-text">${esc(s)}</div></div>`);
+    if(p.keyMoment) h+=`<div class="db-sec-label">Key moment</div><div class="fb neu"><div class="fb-tag">TURNING POINT</div><div class="fb-text">${esc(p.keyMoment)}</div></div>`;
+    if(p.nextSteps) h+=`<div class="db-sec-label">Next steps</div><div class="fb neu"><div class="fb-tag">RECOMMENDATION</div><div class="fb-text">${esc(p.nextSteps)}</div></div>`;
+    document.getElementById('db-body').innerHTML=h;
+  }catch(e){
+    document.getElementById('db-body').innerHTML='<div class="fb neu"><div class="fb-text">Great practice session! Review your metrics and try at a higher difficulty.</div></div>';
+  }
+}
+
+function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+</script>
+</body>
+</html>
