@@ -688,10 +688,10 @@ async function submitInput(text, inputMode){
 
   }catch(e){
     hideTyping();
-    const fb='That is not good enough. I need a real resolution.';
-    S.messages.push({role:'assistant',content:fb});
-    addMsg('ai',fb,null);
-    if(synth) speakPersona(fb); else setInputLocked(false);
+    console.error('API error:', e.message);
+    const fb='[Error: '+e.message+'] — Check that ANTHROPIC_API_KEY is set.';
+    addSysMsg(fb);
+    setInputLocked(false);
   }
 }
 
@@ -828,6 +828,7 @@ async function callAPI(system, messages, speechMode){
     body: JSON.stringify({ system: sys, messages })
   });
   const data = await resp.json();
+  if(data.error) throw new Error(data.error);
   return data.text || '';
 }
 
